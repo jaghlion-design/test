@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f8fafc">
+  <title>Flashcards — Référentiel Psychomoteur</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: Inter, system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
+    .scene { perspective: 1200px; }
+    .flashcard { position: relative; min-height: 340px; transform-style: preserve-3d; transition: transform 550ms cubic-bezier(.2,.75,.25,1); }
+    .flashcard.is-flipped { transform: rotateY(180deg); }
+    .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .back { transform: rotateY(180deg); }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
+      <a href="index.html" class="flex items-center gap-3 text-slate-900 hover:text-teal-700" aria-label="Retour au référentiel">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-xl text-white" aria-hidden="true">✦</span>
+        <span><span class="block font-bold">Référentiel Psychomoteur</span><span class="block text-xs text-slate-500">Réviser les concepts autrement</span></span>
+      </a>
+      <nav aria-label="Navigation principale" class="flex gap-2 text-sm">
+        <a href="index.html" class="rounded-xl px-4 py-2 font-medium text-slate-600 hover:bg-slate-100">Termes & auteurs</a>
+        <a href="flashcards.html" aria-current="page" class="rounded-xl bg-teal-50 px-4 py-2 font-semibold text-teal-800">Flashcards</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+    <div class="mb-7 text-center">
+      <p class="text-xs font-bold uppercase tracking-[.18em] text-teal-700">Mode révision</p>
+      <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Flashcards</h1>
+      <p class="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600">Tirez une carte, prenez un instant pour retrouver la définition, puis retournez-la pour vérifier votre réponse.</p>
+    </div>
+
+    <section class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-7" aria-label="Jeu de flashcards">
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Votre paquet</p>
+          <p id="deck-count" class="mt-1 text-sm font-bold text-slate-800" aria-live="polite">Chargement…</p>
+        </div>
+        <label class="flex items-center gap-2 text-sm font-medium text-slate-600">
+          <input id="shuffle-toggle" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 accent-teal-700">
+          Mélanger les cartes
+        </label>
+      </div>
+
+      <div id="empty-state" class="hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
+        <p class="text-3xl" aria-hidden="true">📚</p>
+        <h2 class="mt-3 font-bold text-slate-900">Aucun terme à réviser</h2>
+        <p id="empty-message" class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Ouvrez d’abord le référentiel pour charger vos termes, ou ajoutez des termes avec leur définition.</p>
+        <a href="index.html" class="mt-5 inline-flex rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">Ouvrir le référentiel</a>
+      </div>
+
+      <div id="study-area" class="hidden">
+        <div class="mb-3 flex items-center justify-between text-xs font-medium text-slate-500">
+          <span id="card-position">Carte 1</span>
+          <span id="card-side-label">Recto · Terme</span>
+        </div>
+        <div class="h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Progression du paquet" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="progress-bar" class="h-full rounded-full bg-teal-600 transition-all duration-300" style="width:0%"></div>
+        </div>
+
+        <div class="scene mt-5">
+          <button id="flashcard" type="button" class="flashcard w-full rounded-3xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-300" aria-label="Carte recto. Appuyez pour retourner et afficher la définition.">
+            <span class="face flex flex-col items-center justify-center overflow-y-auto rounded-3xl border border-teal-200 bg-gradient-to-br from-teal-50 via-white to-cyan-50 p-7 text-center shadow-inner sm:p-12">
+              <span class="mb-5 inline-flex rounded-full bg-teal-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-teal-800">Terme</span>
+              <span id="term-text" class="text-2xl font-extrabold leading-snug text-slate-900 sm:text-3xl"></span>
+              <span id="author-front" class="mt-4 text-sm text-slate-500"></span>
+              <span class="mt-8 text-sm font-medium text-teal-700">Cliquer ou appuyer sur Espace pour retourner ↻</span>
+            </span>
+            <span class="face back flex flex-col items-center justify-center overflow-y-auto rounded-3xl border border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-violet-50 p-7 text-center shadow-inner sm:p-12">
+              <span class="mb-5 inline-flex rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-indigo-800">Définition</span>
+              <span id="definition-text" class="max-h-48 overflow-y-auto text-base leading-7 text-slate-700 sm:text-lg"></span>
+              <span id="author-back" class="mt-4 text-sm font-medium text-slate-500"></span>
+              <span class="mt-6 text-sm font-medium text-indigo-700">Cliquer ou appuyer sur Espace pour revenir ↻</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+          <button id="previous-button" type="button" class="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">← Précédente</button>
+          <button id="flip-button" type="button" class="rounded-xl bg-teal-700 px-3 py-3 text-sm font-semibold text-white hover:bg-teal-800">Retourner</button>
+          <button id="next-button" type="button" class="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Suivante →</button>
+        </div>
+        <div class="mt-3 text-center">
+          <button id="new-round-button" type="button" class="rounded-lg px-3 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50">↻ Recommencer avec un nouvel ordre</button>
+        </div>
+        <p class="mt-2 text-center text-xs text-slate-400">Raccourcis : ← → pour naviguer, Espace pour retourner la carte.</p>
+      </div>
+    </section>
+    <p class="mt-5 text-center text-xs leading-5 text-slate-500">Les cartes utilisent les termes et définitions enregistrés dans le référentiel sur cet appareil. Vos données restent dans le stockage local de votre navigateur.</p>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+      const STORAGE_KEY = 'referentiel_psychomoteur_data_v1';
+      const elements = {
+        empty: document.getElementById('empty-state'), emptyMessage: document.getElementById('empty-message'),
+        study: document.getElementById('study-area'), count: document.getElementById('deck-count'),
+        card: document.getElementById('flashcard'), term: document.getElementById('term-text'),
+        definition: document.getElementById('definition-text'), authorFront: document.getElementById('author-front'),
+        authorBack: document.getElementById('author-back'), position: document.getElementById('card-position'),
+        side: document.getElementById('card-side-label'), progress: document.getElementById('progress-bar'),
+        progressTrack: document.querySelector('[role="progressbar"]'), previous: document.getElementById('previous-button'),
+        next: document.getElementById('next-button'), flip: document.getElementById('flip-button'),
+        shuffle: document.getElementById('shuffle-toggle')
+      };
+      let cards = [];
+      let order = [];
+      let index = 0;
+      let flipped = false;
+
+      function readCards() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (!saved) return [];
+          const authors = JSON.parse(saved);
+          if (!Array.isArray(authors)) return [];
+          return authors.flatMap(author => (Array.isArray(author.terms) ? author.terms : [])
+            .filter(term => String(term.term || '').trim() && String(term.definition || '').trim())
+            .map(term => ({ term: String(term.term).trim(), definition: String(term.definition).trim(), author: String(author.name || '').trim() })));
+        } catch (error) {
+          console.warn('Impossible de lire les termes enregistrés :', error);
+          elements.emptyMessage.textContent = 'Les données locales sont indisponibles ou illisibles. Ouvrez le référentiel et vérifiez vos termes.';
+          return [];
+        }
+      }
+
+      function makeOrder() {
+        order = cards.map((_, cardIndex) => cardIndex);
+        if (elements.shuffle.checked) {
+          for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]];
+          }
+        }
+        index = 0;
+        renderCard();
+      }
+
+      function renderCard() {
+        if (!order.length) return;
+        const item = cards[order[index]];
+        flipped = false;
+        elements.card.classList.remove('is-flipped');
+        elements.card.setAttribute('aria-label', 'Carte recto. ' + item.term + '. Appuyez pour retourner et afficher la définition.');
+        elements.term.textContent = item.term;
+        elements.definition.textContent = item.definition;
+        const author = item.author ? 'Auteur associé : ' + item.author : '';
+        elements.authorFront.textContent = author;
+        elements.authorBack.textContent = author;
+        elements.position.textContent = `Carte ${index + 1} sur ${order.length}`;
+        elements.side.textContent = 'Recto · Terme';
+        const percent = Math.round(((index + 1) / order.length) * 100);
+        elements.progress.style.width = `${percent}%`;
+        elements.progressTrack.setAttribute('aria-valuenow', String(percent));
+        elements.previous.disabled = index === 0;
+        elements.next.disabled = index === order.length - 1;
+      }
+
+      function toggleCard() {
+        if (!order.length) return;
+        flipped = !flipped;
+        elements.card.classList.toggle('is-flipped', flipped);
+        const item = cards[order[index]];
+        elements.side.textContent = flipped ? 'Verso · Définition' : 'Recto · Terme';
+        elements.card.setAttribute('aria-label', flipped
+          ? 'Carte verso. Définition de ' + item.term + '. Appuyez pour revenir au terme.'
+          : 'Carte recto. ' + item.term + '. Appuyez pour afficher la définition.');
+      }
+
+      function move(delta) {
+        const nextIndex = index + delta;
+        if (nextIndex < 0 || nextIndex >= order.length) return;
+        index = nextIndex;
+        renderCard();
+      }
+
+      function init() {
+        cards = readCards();
+        elements.count.textContent = `${cards.length} ${cards.length === 1 ? 'carte disponible' : 'cartes disponibles'}`;
+        if (!cards.length) {
+          elements.empty.classList.remove('hidden');
+          elements.study.classList.add('hidden');
+          return;
+        }
+        elements.empty.classList.add('hidden');
+        elements.study.classList.remove('hidden');
+        makeOrder();
+      }
+
+      elements.card.addEventListener('click', toggleCard);
+      elements.flip.addEventListener('click', toggleCard);
+      elements.previous.addEventListener('click', () => move(-1));
+      elements.next.addEventListener('click', () => move(1));
+      document.getElementById('new-round-button').addEventListener('click', makeOrder);
+      elements.shuffle.addEventListener('change', makeOrder);
+      document.addEventListener('keydown', event => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.target.matches('input, textarea, select')) return;
+        if (event.code === 'ArrowLeft') { event.preventDefault(); move(-1); }
+        else if (event.code === 'ArrowRight') { event.preventDefault(); move(1); }
+        else if (event.code === 'Space' && event.target !== elements.card && event.target.tagName !== 'BUTTON') { event.preventDefault(); toggleCard(); }
+      });
+      window.addEventListener('storage', event => { if (event.key === STORAGE_KEY) init(); });
+      init();
+    })();
+  </script>
+</body>
+</html>
